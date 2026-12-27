@@ -156,7 +156,7 @@
           return `<h2 class="town" id="${id(i)}">${esc(t.name)}: ${counts(g)}</h2>${sections(g, 'h3')}`;
         }).join('');
     } else body = sections(all, 'h2');
-    return `<h1>House Scorer${town ? ` (${esc(town)})` : ''}: ${counts(all)}</h1>
+    return `<h1>House Scores${town ? ` (${esc(town)})` : ''}: ${counts(all)}</h1>
       <div class="sub">${shown.length} listings${town ? ` in ${esc(town)} (${results.length} in all towns)` : ' scored'}${opts.filterName ? ` · filter: <b>${esc(opts.filterName)}</b>` : ''}${generatedAt ? ' · ' + esc(generatedAt) : ''}</div>
       <div class="legend"><span class="tag Match">Match</span> meets every must-have &nbsp; <span class="tag Check">Check</span> a must-have isn't in the listing (call the agent or look at photos) &nbsp; <span class="tag Rejected">Rejected</span> fails a must-have<br>
       "?" means the listing doesn't say, which is worth 0 points. Must-haves: ${musts.length ? esc(musts.join(', ')) : 'none'}.${ctx.interactive ? '<br>Click <b>NO</b> to move a house to Manually Excluded (click it again to undo). Type a note, then click <b>Save note</b> under it.'

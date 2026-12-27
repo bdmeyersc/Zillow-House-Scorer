@@ -9,7 +9,10 @@ let lastMarkSig = '';
 const drafts = {}; // zpid -> note text typed but not saved yet
 
 async function render() {
-  const [{ scores = {}, marks = {}, searches = {}, seenIn = {} }, filters] = await Promise.all([chrome.storage.local.get(['scores', 'marks', 'searches', 'seenIn']), HouseFilters.load()]);
+  const [{ scores = {}, marks = {}, searches = {}, seenIn = {}, townView, lastScoredTown }, filters] = await Promise.all([
+    chrome.storage.local.get(['scores', 'marks', 'searches', 'seenIn', 'townView', 'lastScoredTown']),
+    HouseFilters.load(),
+  ]);
   const sel = document.getElementById('filter');
   sel.innerHTML = Object.keys(filters.sets).map((n) => `<option>${esc(n)}</option>`).join('');
   sel.value = filters.active;
@@ -17,9 +20,10 @@ async function render() {
   const results = Object.values(scores).map((r) => HouseScorer.rescore(r, filters.cfg));
   const towns = HouseReport.townList(results);
   const tsel = document.getElementById('town');
-  const town = localStorage.townView || 'all';
+  const town = townView || localStorage.townView || lastScoredTown || 'all';
   tsel.innerHTML = `<option value="all">All towns (${results.length})</option>` + towns.map((t) => `<option value="${esc(t.name)}">${esc(t.name)} (${t.count})</option>`).join('');
   tsel.value = towns.some((t) => t.name === town) ? town : 'all';
+  if (!townView && tsel.value !== 'all') chrome.storage.local.set({ townView: tsel.value });
   const grp = document.getElementById('group');
   grp.checked = localStorage.groupByTown !== 'no';
   grp.disabled = tsel.value !== 'all';
@@ -107,7 +111,11 @@ window.addEventListener('beforeunload', (e) => {
   if (Object.keys(drafts).length) { e.preventDefault(); e.returnValue = ''; }
 });
 
-document.getElementById('town').onchange = (e) => { localStorage.townView = e.target.value; render(); };
+document.getElementById('town').onchange = (e) => {
+  localStorage.townView = e.target.value;
+  chrome.storage.local.set({ townView: e.target.value });
+  render();
+};
 document.getElementById('group').onchange = (e) => { localStorage.groupByTown = e.target.checked ? 'yes' : 'no'; render(); };
 document.getElementById('filter').onchange = (e) => HouseFilters.setActive(e.target.value);
 document.getElementById('edit').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('filters.html') });
@@ -172,10 +180,10 @@ function showDrive(d = {}) {
   document.getElementById('driveNow').disabled = !!d.saving;
 }
 chrome.storage.local.get('driveSync').then(({ driveSync }) => showDrive(driveSync));
-const driveAsk = async (type) => {
-  try { await chrome.runtime.sendMessage({ type }); } catch (e) { showDrive({ error: `The extension didn't answer (${e.message}). Reload it in chrome://extensions.`, errorAt: Date.now() }); }
+const driveAsk = async (type, extra = {}) => {
+  try { await chrome.runtime.sendMessage({ type, ...extra }); } catch (e) { showDrive({ error: `The extension didn't answer (${e.message}). Reload it in chrome://extensions.`, errorAt: Date.now() }); }
 };
-document.getElementById('driveNow').onclick = () => driveAsk('driveSaveNow');
+document.getElementById('driveNow').onclick = () => driveAsk('driveSaveNow', { town: document.getElementById('town').value });
 document.getElementById('driveOff').onclick = () => {
   if (confirm('Stop saving the KEEP houses list to Google Drive? Files already in Drive stay there.')) driveAsk('driveDisconnect');
 };

@@ -37,7 +37,8 @@
   async function saveScore(r) {
     const { scores = {} } = await chrome.storage.local.get('scores');
     scores[r.zpid] = { ...r, scoredAt: Date.now() };
-    await chrome.storage.local.set({ scores });
+    const town = r.town || S.townOf(r.address);
+    await chrome.storage.local.set(town ? { scores, lastScoredTown: town } : { scores });
   }
 
   // ---- background "scan tab" mode: opened by a search-page scan, scores itself and reports back ----
