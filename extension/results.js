@@ -23,7 +23,7 @@ async function render() {
   const town = townView || localStorage.townView || lastScoredTown || 'all';
   tsel.innerHTML = `<option value="all">All towns (${results.length})</option>` + towns.map((t) => `<option value="${esc(t.name)}">${esc(t.name)} (${t.count})</option>`).join('');
   tsel.value = towns.some((t) => t.name === town) ? town : 'all';
-  if (!townView && tsel.value !== 'all') chrome.storage.local.set({ townView: tsel.value });
+  if (!townView && (localStorage.townView || tsel.value !== 'all')) chrome.storage.local.set({ townView: tsel.value });
   const grp = document.getElementById('group');
   grp.checked = localStorage.groupByTown !== 'no';
   grp.disabled = tsel.value !== 'all';
