@@ -6,6 +6,7 @@
     sqft: { on: true, min: 1600, maxNoUpstairs: 2000, maxUpstairs: 2350 },
     garage: { on: true, min: 2 },
     leased: { on: true },
+    age: { on: true, min: 0, max: 5 },
     wants: {
       screened: { on: true, yes: 30, partial: 15, no: -30 },
       fence: { on: true, yes: 25, partial: 10, no: -25 },
@@ -128,6 +129,7 @@
       ['Amenities included', j(f.associationAmenities)], ['Community features', j(f.communityFeatures)],
       ['Pool features', j(f.poolFeatures)], ['Private pool', yn(f.hasPrivatePool)], ['Waterfront features', j(f.waterfrontFeatures)],
       ['Year built', f.yearBuilt ?? p.yearBuilt],
+      ['New construction', yn(f.isNewConstruction ?? p.isNewConstruction)],
     ];
     const coord = (v) => (typeof v === 'number' && Number.isFinite(v) && v !== 0 ? v : null);
     return {
@@ -321,6 +323,7 @@
     if (cfg.sqft.on) out.push(`${n(cfg.sqft.min)}–${n(cfg.sqft.maxNoUpstairs)} sq ft (up to ${n(cfg.sqft.maxUpstairs)} with an upstairs room)`);
     if (cfg.garage.on) out.push(`${cfg.garage.min}-car garage`);
     if (cfg.leased.on) out.push('land not leased');
+    if (cfg.age.on) out.push(`${range(cfg.age.min, cfg.age.max)} ${cfg.age.min === 1 && cfg.age.max === 1 ? 'year' : 'years'} old`);
     return out;
   }
 
@@ -346,6 +349,31 @@
     const hit = [...d.matchAll(LEASE_RE)].find((m) => notNegated(d, m));
     if (hit) return { value: 'yes', why: `description: "${d.slice(Math.max(0, hit.index - 30), hit.index + hit[0].length + 30).trim()}"` };
     return { value: 'no', why: saysNo || 'no land lease mentioned' };
+  }
+
+  function yearOf(f) {
+    const y = f && (f.yearBuilt ?? num(((f.allFacts || '').match(/^Year built:\s*(\d{4})/im) || [])[1]));
+    return y != null && y >= 1700 ? Math.round(y) : null;
+  }
+
+  // Property age in years from yearBuilt; a house built last year counts as 0 if Zillow tags it
+  // New construction or its Price history has no Sold entry in yearBuilt or later (ignoring earlier lot sales).
+  function propertyAge(f, now = Date.now()) {
+    const yearBuilt = yearOf(f);
+    if (yearBuilt == null) return null;
+    const raw = new Date(now).getFullYear() - yearBuilt;
+    if (raw <= 0) return { age: 0, yearBuilt, note: null };
+    if (raw === 1) {
+      const isNew = (f.listingStatus && /new construction/i.test(f.listingStatus.label || ''))
+        || /^New construction:\s*yes\b/im.test(f.allFacts || '')
+        || /^Condition:\s*[^\n]*\bnew construction\b/im.test(f.allFacts || '');
+      if (isNew) return { age: 0, yearBuilt, note: 'new construction' };
+      const hist = Array.isArray(f.priceHistory) && f.priceHistory.length ? f.priceHistory : null;
+      if (hist && !hist.some((h) => /\bsold\b/i.test(h.event || '') && Number((h.date || '').slice(0, 4)) >= yearBuilt)) {
+        return { age: 0, yearBuilt, note: 'no prior sale since built' };
+      }
+    }
+    return { age: raw, yearBuilt, note: null };
   }
 
   function mustHaves(f, upstairs, cfg) {
@@ -413,6 +441,19 @@
       const lease = landLease(f);
       if (lease.value === 'yes') add('Land lease', 'fail', `the land is leased (${lease.why})`);
       else add('Land lease', 'pass', lease.why);
+    }
+
+    if (cfg.age.on) {
+      const C = cfg.age;
+      const a = propertyAge(f);
+      const yrs = (x) => `${x} ${x === 1 ? 'year' : 'years'} old`;
+      const need = `${range(C.min, C.max)} ${C.min === 1 && C.max === 1 ? 'year' : 'years'} old`;
+      if (!a) add('Property age', 'verify', 'year built not found');
+      else {
+        const desc = `Built ${a.yearBuilt} (${yrs(a.age)}${a.note ? ', ' + a.note : ''})`;
+        if (a.age < C.min || a.age > C.max) add('Property age', 'fail', `${desc}; need ${need}`);
+        else add('Property age', 'pass', desc);
+      }
     }
     return out;
   }
@@ -601,7 +642,7 @@
   function houseInfo(r) {
     const f = r.facts || {};
     const all = f.allFacts || '';
-    const yearBuilt = f.yearBuilt ?? num((all.match(/^Year built:\s*(\d{4})/im) || [])[1]);
+    const yearBuilt = yearOf(f);
     const listed = num((all.match(/^Price per square foot:\s*\$\s*([\d,]+)/im) || [])[1]);
     const perSqft = listed ?? (r.price && r.sqft ? Math.round(r.price / r.sqft) : null);
     return {
@@ -687,7 +728,7 @@
     return [...urls.values()];
   }
 
-  const api = { DEFAULT_CONFIG, WANTS, normalizeConfig, townOf, maxScore, describeMusts, rescore, textLines, parseListing, scoreListing, scoreDocument, searchListingUrls, jsonExtras, houseInfo, statedWants, feeText, priceChange, priceChangeText, scanDateText, goneStatus, missingFromSearch };
+  const api = { DEFAULT_CONFIG, WANTS, normalizeConfig, townOf, maxScore, describeMusts, propertyAge, rescore, textLines, parseListing, scoreListing, scoreDocument, searchListingUrls, jsonExtras, houseInfo, statedWants, feeText, priceChange, priceChangeText, scanDateText, goneStatus, missingFromSearch };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HouseScorer = api;
 })(typeof self !== 'undefined' ? self : this);

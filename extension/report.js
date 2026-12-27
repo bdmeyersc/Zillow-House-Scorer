@@ -101,13 +101,15 @@
     const notes = r.musts.filter((x) => x.status !== 'pass')
       .map((x) => `<div class="${x.status === 'fail' ? 'fail' : ''}">${x.status === 'fail' ? 'No: ' : 'Check: '}${esc(x.name)}: ${esc(x.detail)}</div>`).join('');
     const up = r.upstairs.value === 'yes' ? 'Yes' : r.upstairs.value === 'no' ? 'No' : '?';
+    const yr = S.houseInfo(r).yearBuilt;
+    const built = yr != null ? ` · Built ${yr}` : '';
     const cls = m.mark === 'keep' ? 'kept' : m.mark === 'no' ? 'excluded' : '';
     return `<tr class="${cls}">
       <td>${rank}</td>
       <td class="score">${r.score}</td>
       <td><span class="tag ${r.verdict}">${r.verdict}</span></td>
       ${mineCell(r, m, ctx.interactive)}
-      <td class="house"><a href="${esc(r.url)}" target="_blank">${esc(r.address || r.url)}</a><div>${money(r.price)} · ${r.beds ?? '?'} bd / ${r.baths ?? '?'} ba · ${r.sqft ? r.sqft.toLocaleString() : '?'} sq ft · upstairs room: ${up}</div>${statusLines(r, ctx)}${pcLine(r)}<div class="notes">${notes}</div>${r.scoredAt ? `<div class="scanned">${esc(S.scanDateText(r))}</div>` : ''}${r.legacy ? '<div class="old">Scored by the old version with the original filter. Rescan to apply your current filter.</div>' : ''}</td>
+      <td class="house"><a href="${esc(r.url)}" target="_blank">${esc(r.address || r.url)}</a><div>${money(r.price)} · ${r.beds ?? '?'} bd / ${r.baths ?? '?'} ba · ${r.sqft ? r.sqft.toLocaleString() : '?'} sq ft${built} · upstairs room: ${up}</div>${statusLines(r, ctx)}${pcLine(r)}<div class="notes">${notes}</div>${r.scoredAt ? `<div class="scanned">${esc(S.scanDateText(r))}</div>` : ''}${r.legacy ? '<div class="old">Scored by the old version with the original filter. Rescan to apply your current filter.</div>' : ''}</td>
       ${ctx.wantCols.map((w) => wantCell(r, w.key)).join('')}
     </tr>`;
   }

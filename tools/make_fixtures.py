@@ -22,7 +22,7 @@ LISTINGS = [
      'Neighborhood pool and clubhouse just down the street. Non-slip tile in the baths. HOA dues are $40 a month.'),
     ('200000004', '77 Oak Rd, Longs, SC 29568', 320000, 3, 2, 1650,
      ['Patio & porch: Screened, Back', 'Fencing: Wood', 'Levels: One', 'Garage spaces: 2', 'Water source: Public',
-      'Has HOA: Yes', 'HOA fee: $1,200 annually'],
+      'Has HOA: Yes', 'HOA fee: $1,200 annually', 'New construction: Yes'],
      'Well maintained home with a boat slip at the marina included. Docking station for your phone in the kitchen.'),
     ('200000005', '3 Lake Dr, Manning, SC 29102', 289000, 3, 2, 1800,
      ['Patio & porch: Patio', 'Garage spaces: 2', 'Stories: 1', 'Has HOA: Yes'],
@@ -47,13 +47,25 @@ HISTORY = {
 }
 PRICE_CUT = {'200000001': (6000, 3)}
 
+CUR_YEAR = datetime.date.today().year
+YEARS_BUILT = {
+    '116199395': CUR_YEAR - 1,  # built last year, Price history has no Sold -> 0 years old
+    '200000001': CUR_YEAR - 2,
+    '200000002': CUR_YEAR - 3,
+    '200000003': CUR_YEAR - 4,
+    '200000004': CUR_YEAR - 1,  # built last year, New construction: Yes -> 0 years old
+    '200000005': CUR_YEAR - 20, # older home -> ruled out by default 0-5 age filter
+    '200000006': CUR_YEAR - 2,
+    '200000007': CUR_YEAR - 3,
+}
+
 for zpid, addr, price, bd, ba, sq, facts, desc in LISTINGS:
     name = addr.split(',')[0].replace(' ', '-')
     path = f"/homedetails/{addr.replace(', ', '-').replace(' ', '-')}/{zpid}_zpid/"
     town = addr.split(',')[1].strip()
     lines = [f'${price:,}', str(bd), 'beds', str(ba), 'baths', f'{sq:,}', 'sqft', addr, "What's special", desc + FILLER * 2,
              'Facts & features', 'Interior', f'Bedrooms: {bd}', f'Bathrooms: {ba}', f'Full bathrooms: {ba}',
-             f'Total interior livable area: {sq:,} sqft', *facts, f'Year built: {1985 + int(zpid) % 30}', 'Price per square foot: $170/sqft']
+             f'Total interior livable area: {sq:,} sqft', *facts, f'Year built: {YEARS_BUILT[zpid]}', 'Price per square foot: $170/sqft']
     if zpid in PRICE_CUT:
         amt, days = PRICE_CUT[zpid]
         lines.insert(1, f'Price cut: ${amt:,} ({ago(days).rsplit("/", 1)[0]})')
