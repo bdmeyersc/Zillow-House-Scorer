@@ -9,7 +9,8 @@ async function buildKeepPdf(date) {
     chrome.storage.local.get(['scores', 'marks', 'townView', 'lastScoredTown']),
     HouseFilters.load(),
   ]);
-  const town = townView === 'all' ? 'All towns' : (townView || lastScoredTown || 'All towns');
+  const hasTown = (t) => !!t && t !== 'all' && Object.values(scores).some((r) => HouseReport.townName(r) === t);
+  const town = townView === 'all' ? 'All towns' : (hasTown(townView) ? townView : (hasTown(lastScoredTown) ? lastScoredTown : 'All towns'));
   const scopedScores = town === 'All towns'
     ? scores
     : Object.fromEntries(Object.entries(scores).filter(([, r]) => HouseReport.townName(r) === town));

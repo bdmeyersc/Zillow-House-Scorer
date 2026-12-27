@@ -472,6 +472,14 @@ test('Drive PDF uses selected town (or lastScoredTown) and includes only that to
   assert.match(manningPdf, /KEEP houses: Manning/);
   assert.ok(manningPdf.includes('200 Lake Dr, Manning, SC 29102'));
   assert.ok(!manningPdf.includes('100 Main St, Sumter, SC 29150'));
+
+  // Stale townView no longer in scores falls back to lastScoredTown (not an empty PDF).
+  const onlyManning = { [keepIds[1]]: data.scores[keepIds[1]] };
+  const b3 = boot({ data: { scores: onlyManning, marks: data.marks, townView: 'Sumter', lastScoredTown: 'Manning' } });
+  await settle();
+  await b3.send({ type: 'driveSaveNow' });
+  assert.strictEqual(b3.drive.files[0].name, 'KEEP houses - Manning - 2026-11-17.pdf');
+  assert.ok((await pdfText(b3.drive.files[0].bytes)).includes('200 Lake Dr, Manning, SC 29102'));
 });
 
 (async () => {
