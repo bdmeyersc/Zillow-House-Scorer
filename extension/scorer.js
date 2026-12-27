@@ -717,10 +717,11 @@
     for (const [key, at] of Object.entries(seen)) {
       const s = (searches || {})[key];
       if (!s || !s.fullAt || !(at < s.fullAt)) continue;
-      // Ignore stale town-search tags from when Zillow switched searches without reloading (e.g. Sumter house tagged under "Manning, SC").
+      // Ignore stale single-town search tags from when Zillow switched searches without reloading (e.g. Sumter house tagged under "Manning, SC").
       const label = s.label || '';
-      const labelTown = label.split(',')[0].trim().toLowerCase();
-      if (houseTown && labelTown && labelTown !== houseTown && /,\s*[A-Z]{2}\b/.test(label)) continue;
+      const townMatch = label.match(/^([^,]+),\s*[A-Z]{2}\s*$/);
+      const labelTown = townMatch ? townMatch[1].trim().toLowerCase() : '';
+      if (houseTown && labelTown && labelTown !== houseTown && !/\b(county|parish|borough|area|metro|region)\b/i.test(labelTown) && !/^\d{5}/.test(labelTown)) continue;
       return { label: label || key, at: s.fullAt, checked: (r.scoredAt || 0) >= s.fullAt };
     }
     return null;
