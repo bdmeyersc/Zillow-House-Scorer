@@ -126,6 +126,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(500);
     console.log('blank field save:', await fp.$eval('#msg', (e) => e.innerText));
     await fp.$eval('[data-path="price.min"]', (e) => { e.value = '250000'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await fp.$eval('[data-path="age.max"]', (e) => { e.value = '25'; e.dispatchEvent(new Event('input', { bubbles: true })); });
     await fp.$eval('[data-path="sqft.maxNoUpstairs"]', (e) => { e.value = '2100'; e.dispatchEvent(new Event('input', { bubbles: true })); });
     await fp.$eval('[data-path="wants.sprinkler.on"]', (e) => { e.click(); });
     fp.once('dialog', (d) => { console.log('prompt:', d.message()); d.accept('Inside'); });

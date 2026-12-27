@@ -37,7 +37,8 @@
   async function saveScore(r) {
     const { scores = {} } = await chrome.storage.local.get('scores');
     scores[r.zpid] = { ...r, scoredAt: Date.now() };
-    await chrome.storage.local.set({ scores });
+    const town = r.town || S.townOf(r.address);
+    await chrome.storage.local.set(town ? { scores, lastScoredTown: town } : { scores });
   }
 
   // ---- background "scan tab" mode: opened by a search-page scan, scores itself and reports back ----
@@ -152,8 +153,12 @@
     return document.scrollingElement;
   }
 
+  const pageUrl = () => location.pathname + location.search;
+  let loadedUrl = '';
+
   async function collectSearchUrls() {
-    const urls = new Set(S.searchListingUrls(document));
+    const sameLoad = !!(loadedUrl && pageUrl() === loadedUrl);
+    const urls = new Set(S.searchListingUrls(document, sameLoad));
     const first = document.querySelector('a[href*="/homedetails/"]');
     if (first) {
       const sc = scrollableAncestor(first);
@@ -161,7 +166,7 @@
       for (let i = 0; i < 60 && sc.scrollTop + sc.clientHeight < sc.scrollHeight - 5; i++) {
         sc.scrollTop += Math.max(300, sc.clientHeight * 0.8);
         await sleep(400);
-        S.searchListingUrls(document).forEach((u) => urls.add(u));
+        S.searchListingUrls(document, sameLoad).forEach((u) => urls.add(u));
       }
       sc.scrollTop = start;
     }
@@ -242,35 +247,45 @@
   async function scoreSearch() {
     scanning = true; stopRequested = false;
     renderButtons();
-    setStatus('Finding houses in these results…');
-    const urls = await collectSearchUrls();
-    const info = searchInfo();
-    const run = info ? await recordSearch(info, urls) : { full: false };
-    const { scores = {} } = await chrome.storage.local.get('scores');
-    const fresh = (u) => { const s = scores[zpidOf(u)]; return s && s.facts && Date.now() - s.scoredAt < CACHE_HOURS * 3600e3; };
-    const todo = urls.filter((u) => !fresh(u));
-    const count = { done: 0, failed: 0 };
-    if (!await scanUrls(todo, (i) => `Scoring house ${i} of ${todo.length}<div style="font-size:13px;color:#555">(${urls.length - todo.length} already scored today). A tab opens and closes for each house; please leave them alone.</div>`, count)) return;
-    // Houses this search found before but not on this full pass: re-read them to see if they are under contract or sold.
-    let dropped = [];
-    if (run.full && !stopRequested) {
-      const { scores: now = {}, seenIn = {} } = await chrome.storage.local.get(['scores', 'seenIn']);
-      dropped = Object.entries(seenIn)
-        .filter(([z, k]) => k[info.key] < run.at && now[z] && now[z].url && !S.goneStatus(now[z]) && !fresh(now[z].url))
-        .map(([z]) => now[z].url);
+    try {
+      setStatus('Finding houses in these results…');
+      const urls = await collectSearchUrls();
+      const info = searchInfo();
+      const run = info ? await recordSearch(info, urls) : { full: false };
+      const { scores = {} } = await chrome.storage.local.get('scores');
+      const fresh = (u) => { const s = scores[zpidOf(u)]; return s && s.facts && Date.now() - s.scoredAt < CACHE_HOURS * 3600e3; };
+      const todo = urls.filter((u) => !fresh(u));
+      const count = { done: 0, failed: 0 };
+      if (!await scanUrls(todo, (i) => `Scoring house ${i} of ${todo.length}<div style="font-size:13px;color:#555">(${urls.length - todo.length} already scored today). A tab opens and closes for each house; please leave them alone.</div>`, count)) return;
+      // Houses this search found before but not on this full pass: re-read them to see if they are under contract or sold.
+      let dropped = [];
+      if (run.full && !stopRequested) {
+        const { scores: now = {}, seenIn = {} } = await chrome.storage.local.get(['scores', 'seenIn']);
+        dropped = Object.entries(seenIn)
+          .filter(([z, k]) => k[info.key] < run.at && now[z] && now[z].url && !S.goneStatus(now[z]) && !fresh(now[z].url))
+          .map(([z]) => now[z].url);
+      }
+      const checked = { done: 0, failed: 0 };
+      if (!await scanUrls(dropped, (i) => `Checking house ${i} of ${dropped.length} that is no longer in this search, to see if it is under contract or sold. Please leave the tabs alone.`, checked)) return;
+      scanning = false;
+      const next = nextPageLink();
+      setStatus(`Finished: ${count.done} scored${count.failed ? `, ${count.failed} couldn't be read` : ''}${urls.length - todo.length ? `, ${urls.length - todo.length} already scored` : ''}.` +
+        (dropped.length ? ` Checked ${dropped.length} house${dropped.length > 1 ? 's' : ''} no longer in this search.` : '') +
+        (next ? '<div style="margin-top:4px">There are more pages: click <b>Next page</b> at the bottom of the list, then click the button again.</div>' : ''));
+      renderButtons();
+      if (count.done || checked.done) send({ type: 'openReport' });
+    } catch (err) {
+      scanning = false;
+      const msg = String((err && err.message) || err || '');
+      setStatus(/invalidated/i.test(msg)
+        ? 'House Scorer was reloaded. Refresh this Zillow page (F5), then click <b>Score all houses in this search</b> again.'
+        : `Scoring stopped: ${escHtml(msg || 'unexpected error')}. Refresh this page and try again.`);
+      renderButtons();
     }
-    const checked = { done: 0, failed: 0 };
-    if (!await scanUrls(dropped, (i) => `Checking house ${i} of ${dropped.length} that is no longer in this search, to see if it is under contract or sold. Please leave the tabs alone.`, checked)) return;
-    scanning = false;
-    const next = nextPageLink();
-    setStatus(`Finished: ${count.done} scored${count.failed ? `, ${count.failed} couldn't be read` : ''}${urls.length - todo.length ? `, ${urls.length - todo.length} already scored` : ''}.` +
-      (dropped.length ? ` Checked ${dropped.length} house${dropped.length > 1 ? 's' : ''} no longer in this search.` : '') +
-      (next ? '<div style="margin-top:4px">There are more pages: click <b>Next page</b> at the bottom of the list, then click the button again.</div>' : ''));
-    renderButtons();
-    if (count.done || checked.done) send({ type: 'openReport' });
   }
 
   async function init() {
+    loadedUrl = pageUrl();
     const me = await send({ type: 'amIScan' });
     if (me && me.scan) return runAsScanTab(me.tabId);
 

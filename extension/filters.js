@@ -9,6 +9,7 @@ const MUSTS = [
   { key: 'sqft', label: 'Square feet', parts: ['at least', ['min', 50], '; at most', ['maxNoUpstairs', 50], 'with no upstairs room, or', ['maxUpstairs', 50], 'with one'] },
   { key: 'garage', label: 'Garage', parts: ['at least', ['min', 1], 'cars'] },
   { key: 'leased', label: 'Land not leased', parts: ['Reject any house on leased land (land lease, ground lease, lot rent or leasehold)'] },
+  { key: 'age', label: 'Property age', parts: ['from', ['min', 1], 'to', ['max', 1], 'years old'] },
 ];
 const STATE_LABEL = { yes: 'Has it', partial: 'Partly', no: 'Clearly missing' };
 
@@ -61,6 +62,8 @@ function problems(cfg) {
   if (cfg.price.on && cfg.price.min > cfg.price.max) p.push('lowest price is above the highest price');
   if (cfg.beds.on && cfg.beds.min > cfg.beds.max) p.push('bedrooms "from" is above "to"');
   if (cfg.sqft.on && cfg.sqft.min > Math.max(cfg.sqft.maxNoUpstairs, cfg.sqft.maxUpstairs)) p.push('minimum square feet is above both maximums');
+  if (cfg.age.on && (cfg.age.min < 0 || cfg.age.max < 0)) p.push('property age cannot be negative');
+  if (cfg.age.on && cfg.age.min > cfg.age.max) p.push('property age "from" is above "to"');
   return p;
 }
 

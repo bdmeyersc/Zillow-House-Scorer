@@ -445,6 +445,43 @@ test('the PDF has the printed list as real text, in driving order from 2911 Wave
   assert.deepStrictEqual(nums, kept.map((_, i) => String(i + 1)));
 });
 
+test('Drive PDF uses selected town (or lastScoredTown) and includes only that town', async () => {
+  const data = sampleData();
+  const ids = Object.keys(data.scores);
+  // Put first kept house in Sumter and another kept house in Manning.
+  const keepIds = ids.filter((id) => data.marks[id].mark === 'keep');
+  data.scores[keepIds[0]].address = '100 Main St, Sumter, SC 29150';
+  data.scores[keepIds[0]].town = 'Sumter';
+  data.scores[keepIds[1]].address = '200 Lake Dr, Manning, SC 29102';
+  data.scores[keepIds[1]].town = 'Manning';
+  const b = boot({ data: { ...data, townView: 'Sumter' } });
+  await settle();
+  await b.send({ type: 'driveSaveNow' });
+  assert.strictEqual(b.drive.files[0].name, 'KEEP houses - Sumter - 2026-11-17.pdf');
+  const sumterPdf = await pdfText(b.drive.files[0].bytes);
+  assert.match(sumterPdf, /KEEP houses: Sumter/);
+  assert.ok(sumterPdf.includes('100 Main St, Sumter, SC 29150'));
+  assert.ok(!sumterPdf.includes('200 Lake Dr, Manning, SC 29102'));
+
+  // Without townView, defaults to lastScoredTown.
+  const b2 = boot({ data: { ...data, lastScoredTown: 'Manning' } });
+  await settle();
+  await b2.send({ type: 'driveSaveNow' });
+  assert.strictEqual(b2.drive.files[0].name, 'KEEP houses - Manning - 2026-11-17.pdf');
+  const manningPdf = await pdfText(b2.drive.files[0].bytes);
+  assert.match(manningPdf, /KEEP houses: Manning/);
+  assert.ok(manningPdf.includes('200 Lake Dr, Manning, SC 29102'));
+  assert.ok(!manningPdf.includes('100 Main St, Sumter, SC 29150'));
+
+  // Stale townView no longer in scores falls back to lastScoredTown (not an empty PDF).
+  const onlyManning = { [keepIds[1]]: data.scores[keepIds[1]] };
+  const b3 = boot({ data: { scores: onlyManning, marks: data.marks, townView: 'Sumter', lastScoredTown: 'Manning' } });
+  await settle();
+  await b3.send({ type: 'driveSaveNow' });
+  assert.strictEqual(b3.drive.files[0].name, 'KEEP houses - Manning - 2026-11-17.pdf');
+  assert.ok((await pdfText(b3.drive.files[0].bytes)).includes('200 Lake Dr, Manning, SC 29102'));
+});
+
 (async () => {
   let failed = 0;
   for (const t of tests) {

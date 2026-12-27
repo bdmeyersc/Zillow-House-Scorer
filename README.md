@@ -12,6 +12,7 @@ It runs in your own logged-in Chrome browser, because Zillow blocks automated ac
 - 1,600–2,000 sq ft, or up to 2,350 sq ft if there is an upstairs room
 - Garage for at least 2 cars
 - Land not leased: a listing that mentions a land lease, ground lease, lot rent or leasehold is ruled out
+- Property age 0–5 years old (a house built last year counts as 0 if Zillow tags it New construction or its Price history has no Sold entry since it was built)
 
 **Wants (scored, max 145).** "?" means the listing doesn't say and scores 0.
 

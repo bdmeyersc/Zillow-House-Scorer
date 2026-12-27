@@ -2,19 +2,28 @@ importScripts('scorer.js', 'filters-store.js', 'report.js', 'route.js', 'keeplis
 
 const reportUrl = () => chrome.runtime.getURL('results.html');
 
-// Today's KEEP driving list as a PDF, the same content as the printed "All towns" list.
+// Today's KEEP driving list as a PDF, scoped to the selected report town (or last scored town).
 async function buildKeepPdf(date) {
   const K = HouseKeepList;
-  const [{ scores = {}, marks = {} }, filters] = await Promise.all([chrome.storage.local.get(['scores', 'marks']), HouseFilters.load()]);
-  const { keep, gone } = K.keptHouses(scores, marks, filters.cfg);
+  const [{ scores = {}, marks = {}, townView, lastScoredTown }, filters] = await Promise.all([
+    chrome.storage.local.get(['scores', 'marks', 'townView', 'lastScoredTown']),
+    HouseFilters.load(),
+  ]);
+  const hasTown = (t) => !!t && t !== 'all' && Object.values(scores).some((r) => HouseReport.townName(r) === t);
+  const town = townView === 'all' ? 'All towns' : (hasTown(townView) ? townView : (hasTown(lastScoredTown) ? lastScoredTown : 'All towns'));
+  const scopedScores = town === 'All towns'
+    ? scores
+    : Object.fromEntries(Object.entries(scores).filter(([, r]) => HouseReport.townName(r) === town));
+  const { keep, gone } = K.keptHouses(scopedScores, marks, filters.cfg);
   const start = await K.locateStart(K.HOME);
   const found = await K.locateAll(keep);
   const { stops, total, minutes, road } = await K.routeByRoad(keep, found, start);
-  const items = K.textReport({ town: 'All towns', stops, total, minutes, road, start, startText: K.HOME, gone, filterName: filters.active, marks });
+  const items = K.textReport({ town, stops, total, minutes, road, start, startText: K.HOME, gone, filterName: filters.active, marks });
   const made = date.toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' });
   const text = JSON.stringify(items);
   const withTime = [items[0], { kind: 'sub', text: `Made ${made} (Eastern time)` }, ...items.slice(1)];
-  return { text, bytes: HousePdf.make(withTime, { title: HouseDrive.fileName(date).replace(/\.pdf$/, '') }) };
+  const name = HouseDrive.fileName(date, town);
+  return { name, text, bytes: HousePdf.make(withTime, { title: name.replace(/\.pdf$/, '') }) };
 }
 
 const drive = HouseDrive.create({ chrome, fetch: (...a) => fetch(...a), build: buildKeepPdf });
@@ -39,6 +48,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const tabs = await scanTabs();
     switch (msg.type) {
       case 'driveSaveNow':
+        if (msg.town && (await chrome.storage.local.get('townView')).townView !== msg.town) {
+          await chrome.storage.local.set({ townView: msg.town });
+        }
         return reply(await drive.save({ interactive: true }));
       case 'driveDisconnect':
         return reply(await drive.disconnect());

@@ -101,13 +101,15 @@
     const notes = r.musts.filter((x) => x.status !== 'pass')
       .map((x) => `<div class="${x.status === 'fail' ? 'fail' : ''}">${x.status === 'fail' ? 'No: ' : 'Check: '}${esc(x.name)}: ${esc(x.detail)}</div>`).join('');
     const up = r.upstairs.value === 'yes' ? 'Yes' : r.upstairs.value === 'no' ? 'No' : '?';
+    const yr = S.houseInfo(r).yearBuilt;
+    const built = yr != null ? ` · Built ${yr}` : '';
     const cls = m.mark === 'keep' ? 'kept' : m.mark === 'no' ? 'excluded' : '';
     return `<tr class="${cls}">
       <td>${rank}</td>
       <td class="score">${r.score}</td>
       <td><span class="tag ${r.verdict}">${r.verdict}</span></td>
       ${mineCell(r, m, ctx.interactive)}
-      <td class="house"><a href="${esc(r.url)}" target="_blank">${esc(r.address || r.url)}</a><div>${money(r.price)} · ${r.beds ?? '?'} bd / ${r.baths ?? '?'} ba · ${r.sqft ? r.sqft.toLocaleString() : '?'} sq ft · upstairs room: ${up}</div>${statusLines(r, ctx)}${pcLine(r)}<div class="notes">${notes}</div>${r.scoredAt ? `<div class="scanned">${esc(S.scanDateText(r))}</div>` : ''}${r.legacy ? '<div class="old">Scored by the old version with the original filter. Rescan to apply your current filter.</div>' : ''}</td>
+      <td class="house"><a href="${esc(r.url)}" target="_blank">${esc(r.address || r.url)}</a><div>${money(r.price)} · ${r.beds ?? '?'} bd / ${r.baths ?? '?'} ba · ${r.sqft ? r.sqft.toLocaleString() : '?'} sq ft${built} · upstairs room: ${up}</div>${statusLines(r, ctx)}${pcLine(r)}<div class="notes">${notes}</div>${r.scoredAt ? `<div class="scanned">${esc(S.scanDateText(r))}</div>` : ''}${r.legacy ? '<div class="old">Scored by the old version with the original filter. Rescan to apply your current filter.</div>' : ''}</td>
       ${ctx.wantCols.map((w) => wantCell(r, w.key)).join('')}
     </tr>`;
   }
@@ -154,7 +156,7 @@
           return `<h2 class="town" id="${id(i)}">${esc(t.name)}: ${counts(g)}</h2>${sections(g, 'h3')}`;
         }).join('');
     } else body = sections(all, 'h2');
-    return `<h1>House Scorer${town ? ` (${esc(town)})` : ''}: ${counts(all)}</h1>
+    return `<h1>House Scores${town ? ` (${esc(town)})` : ''}: ${counts(all)}</h1>
       <div class="sub">${shown.length} listings${town ? ` in ${esc(town)} (${results.length} in all towns)` : ' scored'}${opts.filterName ? ` · filter: <b>${esc(opts.filterName)}</b>` : ''}${generatedAt ? ' · ' + esc(generatedAt) : ''}</div>
       <div class="legend"><span class="tag Match">Match</span> meets every must-have &nbsp; <span class="tag Check">Check</span> a must-have isn't in the listing (call the agent or look at photos) &nbsp; <span class="tag Rejected">Rejected</span> fails a must-have<br>
       "?" means the listing doesn't say, which is worth 0 points. Must-haves: ${musts.length ? esc(musts.join(', ')) : 'none'}.${ctx.interactive ? '<br>Click <b>NO</b> to move a house to Manually Excluded (click it again to undo). Type a note, then click <b>Save note</b> under it.'

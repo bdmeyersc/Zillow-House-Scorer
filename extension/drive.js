@@ -10,10 +10,11 @@
   const DAY_ALARM = 'driveDay'; // hourly: start a new day's file after midnight even without changes
   const ZONE = 'America/New_York';
   // Storage keys behind the KEEP report. A change to any of them schedules an upload.
-  const WATCHED = ['scores', 'marks', 'filterSets', 'activeFilter'];
+  const WATCHED = ['scores', 'marks', 'filterSets', 'activeFilter', 'townView'];
 
   const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
-  const fileName = (t) => `KEEP houses - All towns - ${dayOf(t)}.pdf`;
+  const fileName = (t, town) => `KEEP houses - ${town && town !== 'all' ? town : 'All towns'} - ${dayOf(t)}.pdf`;
+  const isToday = (name, t) => !!name && name.endsWith(` - ${dayOf(t)}.pdf`);
 
   class DriveError extends Error {
     constructor(code, message) { super(message); this.code = code; }
@@ -116,8 +117,9 @@
       await setState({ saving: true, savingSince: startedAt });
       try {
         const date = new Date(startedAt);
-        const name = fileName(date);
-        const { text, bytes } = await build(date);
+        const built = await build(date);
+        const name = built.name || fileName(date);
+        const { text, bytes } = built;
         const h = hash(text);
         let file = { id: s0.fileId };
         if (interactive || s0.lastName !== name || s0.lastHash !== h || s0.error) {
@@ -163,7 +165,7 @@
     // Hourly: once the Eastern date has moved past the last saved file, save today's file.
     async function dayCheck() {
       const s = await state();
-      if (s.disconnected || s.saving || !clientId() || !s.lastName || s.lastName === fileName(new Date(now()))) return;
+      if (s.disconnected || s.saving || !clientId() || !s.lastName || isToday(s.lastName, new Date(now()))) return;
       await save();
     }
 
@@ -174,7 +176,7 @@
       const s = await state();
       if (s.saving && !running) await setState({ saving: false, dirty: true });
       if (s.disconnected || !clientId()) return;
-      if (s.saving && !running || fresh && (s.dirty || s.lastName !== fileName(new Date(now())))) {
+      if (s.saving && !running || fresh && (s.dirty || !isToday(s.lastName, new Date(now())))) {
         const dueAt = await schedule(5000);
         await setState({ dirty: true, dueAt });
       }
