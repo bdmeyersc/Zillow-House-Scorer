@@ -129,7 +129,7 @@
       ['Amenities included', j(f.associationAmenities)], ['Community features', j(f.communityFeatures)],
       ['Pool features', j(f.poolFeatures)], ['Private pool', yn(f.hasPrivatePool)], ['Waterfront features', j(f.waterfrontFeatures)],
       ['Year built', f.yearBuilt ?? p.yearBuilt],
-      ['New construction', yn(f.isNewConstruction ?? p.isNewConstruction)],
+      ['New construction', yn(f.isNewConstruction ?? p.isNewConstruction ?? (p.listingSubType && p.listingSubType.is_newHome))],
     ];
     const coord = (v) => (typeof v === 'number' && Number.isFinite(v) && v !== 0 ? v : null);
     return {
@@ -272,10 +272,12 @@
     const builtLine = head.find((l) => /^Built in \d{4}$/i.test(l));
     const yearBuilt = num(get('year built')) ?? (builtLine ? num(builtLine) : null);
     const cut = head.map((l) => l.match(/^Price cut:\s*\$([\d,]+)\s*\((\d{1,2})\/(\d{1,2})\)/i)).find(Boolean);
+    const wsHead = head.findIndex((l) => /^what's special$/i.test(l));
+    const newConstruction = (wsHead >= 0 ? head.slice(0, wsHead) : head).some((l) => l.length <= 40 && new RegExp('^new construction' + END, 'i').test(l));
 
     return {
       zpid, address, url: meta.url || '', price, beds, bathsTotal, fullBaths, halfBaths, threeQBaths, sqft,
-      description, yearBuilt,
+      description, yearBuilt, newConstruction,
       priceHistory: priceHistory(rawLines, extras),
       priceCut: cut ? { amount: num(cut[1]), month: +cut[2], day: +cut[3] } : null,
       listingStatus: listingStatus(head, extras),
@@ -364,7 +366,8 @@
     const raw = new Date(now).getFullYear() - yearBuilt;
     if (raw <= 0) return { age: 0, yearBuilt, note: null };
     if (raw === 1) {
-      const isNew = (f.listingStatus && /new construction/i.test(f.listingStatus.label || ''))
+      const isNew = !!f.newConstruction
+        || (f.listingStatus && /new construction/i.test(f.listingStatus.label || ''))
         || /^New construction:\s*yes\b/im.test(f.allFacts || '')
         || /^Condition:\s*[^\n]*\bnew construction\b/im.test(f.allFacts || '');
       if (isNew) return { age: 0, yearBuilt, note: 'new construction' };
