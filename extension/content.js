@@ -152,11 +152,11 @@
     return document.scrollingElement;
   }
 
-  const initialSearchKey = () => (searchInfo() || {}).key || '';
-  let loadedSearchKey = '';
+  const pageUrl = () => location.pathname + location.search;
+  let loadedUrl = '';
 
   async function collectSearchUrls() {
-    const sameLoad = !!(loadedSearchKey && initialSearchKey() === loadedSearchKey);
+    const sameLoad = !!(loadedUrl && pageUrl() === loadedUrl);
     const urls = new Set(S.searchListingUrls(document, sameLoad));
     const first = document.querySelector('a[href*="/homedetails/"]');
     if (first) {
@@ -284,7 +284,7 @@
   }
 
   async function init() {
-    loadedSearchKey = initialSearchKey();
+    loadedUrl = pageUrl();
     const me = await send({ type: 'amIScan' });
     if (me && me.scan) return runAsScanTab(me.tabId);
 
