@@ -713,21 +713,27 @@
   // { label, at, checked } where checked means the house was re-read after that pass and is still listed for sale.
   function missingFromSearch(r, searches, seenIn) {
     const seen = (seenIn || {})[r.zpid] || {};
+    const houseTown = (r.town || townOf(r.address) || '').toLowerCase();
     for (const [key, at] of Object.entries(seen)) {
       const s = (searches || {})[key];
-      if (s && s.fullAt && at < s.fullAt) return { label: s.label || key, at: s.fullAt, checked: (r.scoredAt || 0) >= s.fullAt };
+      if (!s || !s.fullAt || !(at < s.fullAt)) continue;
+      // Ignore stale town-search tags from when Zillow switched searches without reloading (e.g. Sumter house tagged under "Manning, SC").
+      const label = s.label || '';
+      const labelTown = label.split(',')[0].trim().toLowerCase();
+      if (houseTown && labelTown && labelTown !== houseTown && /,\s*[A-Z]{2}\b/.test(label)) continue;
+      return { label: label || key, at: s.fullAt, checked: (r.scoredAt || 0) >= s.fullAt };
     }
     return null;
   }
 
-  function searchListingUrls(doc) {
+  function searchListingUrls(doc, includeJson = true) {
     const urls = new Map();
     const add = (href) => {
       const m = href && href.match(/\/homedetails\/[^?#]*?(\d+)_zpid/);
       if (m) urls.set(m[1], new URL(href, 'https://www.zillow.com').href.split(/[?#]/)[0]);
     };
     doc.querySelectorAll('a[href*="/homedetails/"]').forEach((a) => add(a.getAttribute('href')));
-    findObjects(pageJson(doc), (o) => typeof o.detailUrl === 'string').forEach((o) => add(o.detailUrl));
+    if (includeJson) findObjects(pageJson(doc), (o) => typeof o.detailUrl === 'string').forEach((o) => add(o.detailUrl));
     return [...urls.values()];
   }
 
